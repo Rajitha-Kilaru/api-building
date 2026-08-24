@@ -10,7 +10,6 @@ import { Register } from '../models';
         }
         const existingEmail = await Register.findOne({ where: { email } });
         const existingUsername = await Register.findOne({ where: { username } });
-        console.log('existingEmail==', existingEmail);
         if (existingEmail) {
             return res.status(409).json({ errors: { email: [ "has already been taken" ] } });
         }
@@ -25,7 +24,7 @@ import { Register } from '../models';
         return res.status(201).json({ message: 'User registered successfully', user: {
             email: newUser.email,
             username: newUser.username,
-            token: newUser.username + newUser.email + newUser.password,
+            token: String(newUser.id),
             bio: null,
             image: null
         } });

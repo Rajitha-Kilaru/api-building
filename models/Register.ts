@@ -6,6 +6,8 @@ class Register extends Model<InferAttributes<Register>, InferCreationAttributes<
     declare username: string;
     declare email: string;
     declare password: string;
+    declare bio: CreationOptional<string | null>;
+    declare image: CreationOptional<string | null>;
 }
 
 Register.init({
@@ -26,7 +28,17 @@ Register.init({
     password: {
         type: DataTypes.STRING,
         allowNull: false
-    }
+    },
+    bio: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        defaultValue: null,
+    },
+    image: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        defaultValue: null,
+    },
 }, {
     sequelize,
     modelName: 'Register',
