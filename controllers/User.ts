@@ -170,12 +170,12 @@ export const updateUser = async (req: Request, res: Response) => {
             user.image = image === "" ? null : image;
         }
 
-        console.log("BIO FROM REQUEST:", bio);
-        console.log("BIO BEFORE SAVE:", user.bio);
+        // console.log("BIO FROM REQUEST:", bio);
+        // console.log("BIO BEFORE SAVE:", user.bio);
 
         await user.save();
 
-        console.log("BIO AFTER SAVE:", user.bio);
+        // console.log("BIO AFTER SAVE:", user.bio);
 
         return res.status(200).json({
             message: "User updated successfully",
