@@ -80,8 +80,6 @@ export const getComments = async (
             comments: formattedComments,
         });
     } catch (error) {
-        console.error("Get comments error:", error);
-
         return res.status(500).json({
             message: "Internal server error",
         });
@@ -167,11 +165,6 @@ export const createComment = async (
             },
         });
     } catch (error) {
-        console.error(
-            "Create comment error:",
-            error
-        );
-
         return res.status(500).json({
             message: "Internal server error",
         });
@@ -248,11 +241,6 @@ export const deleteComment = async (
 
         return res.status(204).send();
     } catch (error) {
-        console.error(
-            "Delete comment error:",
-            error
-        );
-
         return res.status(500).json({
             message: "Internal server error",
         });

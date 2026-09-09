@@ -10,7 +10,6 @@ export const getTags = async (req: Request, res: Response) => {
         tags: [...new Set(tags)],
     });
     } catch (error) {
-        console.error("Error fetching tags:", error);
         return res.status(500).json({
             message: "Internal server error",
         });

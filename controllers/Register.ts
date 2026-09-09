@@ -29,7 +29,6 @@ import { Register } from '../models';
             image: null
         } });
     } catch (error) {
-        console.error('Error registering user:', error);
         return res.status(500).json({ message: 'Internal server error' });
     }
 };

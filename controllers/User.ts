@@ -7,7 +7,6 @@ export const getUsers = async (req: Request, res: Response) => {
         const authHeader = req.headers.authorization;
 
         if (!authHeader || !authHeader.startsWith("Token ")) {
-            // console.log("Authorization header is missing == ", authHeader);
             return res.status(401).json({
                 errors: {
                     token: ["is missing"],
@@ -16,13 +15,9 @@ export const getUsers = async (req: Request, res: Response) => {
         }
 
         const token = authHeader.replace("Token ", "");
-
-        // console.log("Token == ", token);
-
         const userId = Number(token);
 
         if (!Number.isInteger(userId)) {
-            // console.log("Invalid token format == ", userId);
             return res.status(401).json({
                 errors: {
                     token: ["is invalid"],
@@ -30,12 +25,7 @@ export const getUsers = async (req: Request, res: Response) => {
             });
         }
 
-        // console.log("User ID from token == ", userId);
-
         const user = await Register.findByPk(userId);
-
-        // console.log("User found == ", user);
-
         if (!user) {
             return res.status(401).json({
                 errors: {
@@ -55,8 +45,6 @@ export const getUsers = async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        console.error("Error fetching user:", error);
-
         return res.status(500).json({
             message: "Internal server error",
         });
@@ -66,9 +54,6 @@ export const getUsers = async (req: Request, res: Response) => {
 export const updateUser = async (req: Request, res: Response) => {
     try {
         const authHeader = req.headers.authorization;
-
-        // console.log("Header == ", authHeader);
-
         if (!authHeader) {
             return res.status(401).json({
                 errors: {
@@ -78,9 +63,6 @@ export const updateUser = async (req: Request, res: Response) => {
         }
 
         const token = authHeader.replace("Token ", "");
-
-        // console.log("Token == ", token);
-
         const userId = Number(token);
 
         if (!Number.isInteger(userId)) {
@@ -92,12 +74,6 @@ export const updateUser = async (req: Request, res: Response) => {
         }
 
         const user = await Register.findByPk(userId);
-
-        // console.log(
-        //     "User == ",
-        //     user?.username,
-        //     user?.email
-        // );
 
         if (!user) {
             return res.status(401).json({
@@ -114,8 +90,6 @@ export const updateUser = async (req: Request, res: Response) => {
             bio,
             image
         } = req.body.user
-
-        // console.log("Request Body == ", username, email, password, bio, image, req.body, user);
 
         if (username !== undefined && (!username || username === null)) {
             return res.status(422).json({
@@ -170,12 +144,7 @@ export const updateUser = async (req: Request, res: Response) => {
             user.image = image === "" ? null : image;
         }
 
-        // console.log("BIO FROM REQUEST:", bio);
-        // console.log("BIO BEFORE SAVE:", user.bio);
-
         await user.save();
-
-        // console.log("BIO AFTER SAVE:", user.bio);
 
         return res.status(200).json({
             message: "User updated successfully",
@@ -188,8 +157,6 @@ export const updateUser = async (req: Request, res: Response) => {
             },
         });
     } catch (error) {
-        console.error("Error updating user:", error);
-
         return res.status(500).json({
             message: "Internal server error",
         });

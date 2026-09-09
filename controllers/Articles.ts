@@ -95,15 +95,19 @@ export const getArticles = async (
 
 export const createArticles = async (req: Request, res: Response) => {
     try {
-        const authHeader = req.headers.authorization
-        if (!authHeader) {
+        const authHeader = req.headers.authorization;
+
+        if (
+            !authHeader || !authHeader.startsWith("Token ")
+        ) {
             return res.status(401).json({
                 errors: {
-                    token: ["is missing"]
-                }
-            })
+                    token: ["is missing"],
+                },
+            });
         }
-        const token = authHeader?.replace("Token", "")
+
+        const token = authHeader.replace("Token ", "").trim();
 
         const author = await Register.findByPk(token);
 
@@ -112,22 +116,36 @@ export const createArticles = async (req: Request, res: Response) => {
         }
 
         const { title, description, body, tagList = [] } = req.body.article;
-        console.log("title, description, body, tagList", title, description, body, tagList, author);
         if (!title || !description || !body || !tagList) {
             return res.status(422).json({ errors: { title: ["can't be blank"], description: ["can't be blank"], body: ["can't be blank"], tagList: ["can't be blank"] } })
         }
-        const existingArticle = await Articles.findOne({ where: { title } })
-        if (existingArticle) {
-            console.log("existingArticle", existingArticle);
-            return res.status(409).json({ errors: ["already exist"] })
-        }
+
+        const generateUniqueSlug = async (title: string) => {
+            const baseSlug = generateSlug(title);
+
+            let slug = baseSlug;
+            let counter = 1;
+
+            while (
+                await Articles.findOne({
+                    where: { slug },
+                })
+            ) {
+                counter++;
+                slug = `${baseSlug}-${counter}`;
+            }
+
+            return slug;
+        };
+
+        const slug = await generateUniqueSlug(title);
 
         const createdArticle = await Articles.create({
             title: title,
             description: description,
             body: body,
             tagList: tagList,
-            slug: generateSlug(title),
+            slug: slug,
             authorId: author.id,
             favoritesCount: 0
         })
@@ -138,14 +156,14 @@ export const createArticles = async (req: Request, res: Response) => {
                 description: description,
                 body: body,
                 tagList: tagList,
-                slug: generateSlug(title),
+                slug: slug,
                 createdAt: createdArticle.createdAt,
                 updatedAt: createdArticle.updatedAt,
                 author: {
                     username: author.username,
                     bio: author.bio,
                     image: author.image,
-                    following: true
+                    following: false,
                 },
                 favorited: false,
                 favoritesCount: 0
@@ -302,6 +320,29 @@ export const getArticleById = async (req: Request, res: Response) => {
             });
         }
 
+        let favorited = false;
+        const authHeader = req.headers.authorization;
+
+        if (authHeader && authHeader.startsWith("Token ")) {
+            const token = authHeader.replace("Token ", "").trim();
+            const userId = Number(token);
+
+            if (Number.isInteger(userId)) {
+                const user = await Register.findByPk(userId);
+
+                if (user) {
+                    const favorite = await ArticleFavorite.findOne({
+                        where: {
+                            articleId: article.id,
+                            userId: user.id,
+                        },
+                    });
+
+                    favorited = Boolean(favorite);
+                }
+            }
+        }
+
         return res.status(200).json({
             article: {
                 slug: article.slug,
@@ -311,7 +352,7 @@ export const getArticleById = async (req: Request, res: Response) => {
                 tagList: article.tagList,
                 createdAt: article.createdAt,
                 updatedAt: article.updatedAt,
-                favorited: true,
+                favorited: favorited,
                 favoritesCount: article.favoritesCount,
                 author: {
                     username: article.author.username,
@@ -552,7 +593,6 @@ export const favoriteArticle = async (
 ) => {
     try {
         const validation = articleSlugSchema.safeParse(req.params);
-        console.log("validators ==", validation)
         if (!validation.success) {
             return res.status(422).json({
                 errors: {
@@ -614,7 +654,7 @@ export const favoriteArticle = async (
         });
 
         if (!article) {
-            return res.status(422).json({
+            return res.status(404).json({
                 errors: {
                     article: ["not found"],
                 },
@@ -656,11 +696,8 @@ export const favoriteArticle = async (
                 tagList: article.tagList,
                 createdAt: article.createdAt,
                 updatedAt: article.updatedAt,
-
                 favorited: true,
-
                 favoritesCount: article.favoritesCount,
-
                 author: {
                     username: article.author.username,
                     bio: article.author.bio,
@@ -671,11 +708,6 @@ export const favoriteArticle = async (
         });
 
     } catch (error) {
-        console.error(
-            "Error favoriting article:",
-            error
-        );
-
         return res.status(500).json({
             message: "Internal server error",
         });
@@ -752,7 +784,7 @@ export const unfavoriteArticle = async (
         });
 
         if (!article) {
-            return res.status(422).json({
+            return res.status(404).json({
                 errors: {
                     article: ["not found"],
                 },
@@ -789,11 +821,8 @@ export const unfavoriteArticle = async (
                 tagList: article.tagList,
                 createdAt: article.createdAt,
                 updatedAt: article.updatedAt,
-
                 favorited: false,
-
                 favoritesCount: article.favoritesCount,
-
                 author: {
                     username: article.author.username,
                     bio: article.author.bio,
@@ -804,11 +833,6 @@ export const unfavoriteArticle = async (
         });
 
     } catch (error) {
-        console.error(
-            "Error unfavoriting article:",
-            error
-        );
-
         return res.status(500).json({
             message: "Internal server error",
         });
