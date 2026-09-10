@@ -3,14 +3,9 @@ import { Articles, Register, Follow, ArticleFavorite } from "../models";
 import { Op } from "sequelize";
 import { z } from "zod";
 import { articleSlugSchema } from "../validators/article.validator";
-
-const generateSlug = (title: string): string => {
-    return title
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9\s-]/g, "")
-        .replace(/\s+/g, "-");
-};
+import { ArticleConstants, cannotBeBlankConstants, InternalServerErrorConstants, authConstants } from "../utils/constants";
+import { getAuthenticatedUser } from "../utils/auth";
+import { generateSlug } from "../utils/helpers";
 
 export const getArticles = async (
     req: Request,
@@ -59,7 +54,7 @@ export const getArticles = async (
 
         const responseArticles = rows.map((article) => {
             if (!article.author) {
-                throw new Error("Article author not found");
+                throw new Error(ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND);
             }
 
             return {
@@ -88,36 +83,25 @@ export const getArticles = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
 
 export const createArticles = async (req: Request, res: Response) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (
-            !authHeader || !authHeader.startsWith("Token ")
-        ) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "").trim();
-
-        const author = await Register.findByPk(token);
+        const author = await getAuthenticatedUser(
+            req,
+            res
+        );
 
         if (!author) {
-            return res.status(401).json({ errors: "not found" })
+            return;
         }
 
         const { title, description, body, tagList = [] } = req.body.article;
         if (!title || !description || !body || !tagList) {
-            return res.status(422).json({ errors: { title: ["can't be blank"], description: ["can't be blank"], body: ["can't be blank"], tagList: ["can't be blank"] } })
+            return res.status(422).json({ errors: { title: [cannotBeBlankConstants.CANNOT_BE_BLANK], description: [cannotBeBlankConstants.CANNOT_BE_BLANK], body: [cannotBeBlankConstants.CANNOT_BE_BLANK], tagList: [cannotBeBlankConstants.CANNOT_BE_BLANK] } })
         }
 
         const generateUniqueSlug = async (title: string) => {
@@ -170,7 +154,7 @@ export const createArticles = async (req: Request, res: Response) => {
             }
         })
     } catch (error) {
-        return res.status(500).json({ message: "Error creating Articles" })
+        return res.status(500).json({ message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR });
     }
 }
 
@@ -179,35 +163,10 @@ export const getArticleFeed = async (
     res: Response
 ) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "").trim();
-        const currentUserId = Number(token);
-
-        if (!Number.isInteger(currentUserId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const currentUser = await Register.findByPk(currentUserId);
+        const currentUser = await getAuthenticatedUser(req, res);
 
         if (!currentUser) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const limit = Number(req.query.limit ?? 20);
@@ -215,7 +174,7 @@ export const getArticleFeed = async (
 
         const follows = await Follow.findAll({
             where: {
-                followerId: currentUserId,
+                followerId: Number(currentUser.id),
             },
             attributes: ["followingId"],
         });
@@ -247,14 +206,13 @@ export const getArticleFeed = async (
 
         const responseArticles = rows.map((article) => {
             if (!article.author) {
-                throw new Error("Article author not found");
+                throw new Error(ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND);
             }
 
             return {
                 slug: article.slug,
                 title: article.title,
                 description: article.description,
-                // body: article.body,
                 tagList: article.tagList,
                 createdAt: article.createdAt,
                 updatedAt: article.updatedAt,
@@ -276,7 +234,7 @@ export const getArticleFeed = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -288,7 +246,7 @@ export const getArticleById = async (req: Request, res: Response) => {
         if (!slug) {
             return res.status(422).json({
                 errors: {
-                    slug: ["is missing"],
+                    slug: [authConstants.IS_MISSING],
                 },
             });
         }
@@ -309,14 +267,14 @@ export const getArticleById = async (req: Request, res: Response) => {
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
 
         if (!article.author) {
             return res.status(500).json({
-                message: "Article author not found",
+                message: ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND,
             });
         }
 
@@ -364,7 +322,7 @@ export const getArticleById = async (req: Request, res: Response) => {
         });
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 }
@@ -374,26 +332,10 @@ export const updateArticle = async (
     res: Response
 ) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "").trim();
-
-        const user = await Register.findByPk(Number(token));
+        const user = await getAuthenticatedUser(req, res);
 
         if (!user) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const { slug } = req.params;
@@ -405,7 +347,7 @@ export const updateArticle = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -413,7 +355,7 @@ export const updateArticle = async (
         if (article.authorId !== user.id) {
             return res.status(403).json({
                 errors: {
-                    article: ["forbidden"],
+                    article: [authConstants.FORBIDDEN],
                 },
             });
         }
@@ -423,7 +365,7 @@ export const updateArticle = async (
         if (!articleData || typeof articleData !== "object") {
             return res.status(422).json({
                 errors: {
-                    article: ["is required"],
+                    article: [authConstants.IS_REQUIRED],
                 },
             });
         }
@@ -435,36 +377,19 @@ export const updateArticle = async (
             tagList,
         } = articleData;
 
-        if (title === "" || title === null) {
+        if (title === "" || title === null ||
+            description === "" || description === null ||
+            body === "" || body === null ||
+            tagList !== undefined && !Array.isArray(tagList)) {
             return res.status(422).json({
-                errors: {
-                    title: ["can't be blank"],
-                },
-            });
-        }
-
-        if (description === "" || description === null) {
-            return res.status(422).json({
-                errors: {
-                    description: ["can't be blank"],
-                },
-            });
-        }
-
-        if (body === "" || body === null) {
-            return res.status(422).json({
-                errors: {
-                    body: ["can't be blank"],
-                },
-            });
-        }
-
-        if (tagList !== undefined && !Array.isArray(tagList)) {
-            return res.status(422).json({
-                errors: {
-                    tagList: ["must be an array"],
-                },
-            });
+                errors:
+                {
+                    title: [cannotBeBlankConstants.CANNOT_BE_BLANK],
+                    description: [cannotBeBlankConstants.CANNOT_BE_BLANK],
+                    body: [cannotBeBlankConstants.CANNOT_BE_BLANK],
+                    tagList: [cannotBeBlankConstants.CANNOT_BE_BLANK]
+                }
+            })
         }
 
         if (title !== undefined) {
@@ -508,7 +433,7 @@ export const updateArticle = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -518,38 +443,10 @@ export const deleteArticle = async (
     res: Response
 ) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader
-            .replace("Token ", "")
-            .trim();
-
-        const userId = Number(token);
-
-        if (!Number.isInteger(userId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const user = await Register.findByPk(userId);
+        const user = await getAuthenticatedUser(req, res);
 
         if (!user) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const { slug } = req.params;
@@ -563,7 +460,7 @@ export const deleteArticle = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -571,7 +468,7 @@ export const deleteArticle = async (
         if (article.authorId !== user.id) {
             return res.status(403).json({
                 errors: {
-                    article: ["forbidden"],
+                    article: [authConstants.FORBIDDEN],
                 },
             });
         }
@@ -582,7 +479,7 @@ export const deleteArticle = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -602,38 +499,10 @@ export const favoriteArticle = async (
         }
 
         const { slug } = validation.data;
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader
-            .replace("Token ", "")
-            .trim();
-
-        const userId = Number(token);
-
-        if (!Number.isInteger(userId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const user = await Register.findByPk(userId);
+        const user = await getAuthenticatedUser(req, res);
 
         if (!user) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const article = await Articles.findOne({
@@ -656,12 +525,12 @@ export const favoriteArticle = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
 
-        const [favorite, created] =
+        const [_favorite, created] =
             await ArticleFavorite.findOrCreate({
                 where: {
                     articleId: article.id,
@@ -677,13 +546,12 @@ export const favoriteArticle = async (
         if (created) {
             await article.increment("favoritesCount");
         }
-        // await article.increment("favoritesCount");
 
         await article.reload();
 
         if (!article.author) {
             return res.status(500).json({
-                message: "Article author not found",
+                message: ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND,
             });
         }
 
@@ -709,7 +577,7 @@ export const favoriteArticle = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -732,40 +600,11 @@ export const unfavoriteArticle = async (
         }
 
         const { slug } = validation.data;
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader
-            .replace("Token ", "")
-            .trim();
-
-        const userId = Number(token);
-
-        if (!Number.isInteger(userId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const user = await Register.findByPk(userId);
+        const user = await getAuthenticatedUser(req, res);
 
         if (!user) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
-
         const article = await Articles.findOne({
             where: {
                 slug,
@@ -786,7 +625,7 @@ export const unfavoriteArticle = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -808,7 +647,7 @@ export const unfavoriteArticle = async (
 
         if (!article.author) {
             return res.status(500).json({
-                message: "Article author not found",
+                message: ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND,
             });
         }
 
@@ -834,7 +673,7 @@ export const unfavoriteArticle = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };

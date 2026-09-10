@@ -8,6 +8,7 @@ import {
     deleteCommentParamsSchema,
 } from "../validators/comment.validator";
 import { z } from "zod";
+import { authConstants, InternalServerErrorConstants } from "../utils/constants";
 
 export const getComments = async (
     req: Request,
@@ -37,7 +38,7 @@ export const getComments = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -81,7 +82,7 @@ export const getComments = async (
         });
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -138,7 +139,7 @@ export const createComment = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -166,7 +167,7 @@ export const createComment = async (
         });
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -209,7 +210,7 @@ export const deleteComment = async (
         if (!article) {
             return res.status(404).json({
                 errors: {
-                    article: ["not found"],
+                    article: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -224,7 +225,7 @@ export const deleteComment = async (
         if (!comment) {
             return res.status(404).json({
                 errors: {
-                    comment: ["not found"],
+                    comment: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -232,7 +233,7 @@ export const deleteComment = async (
         if (comment.authorId !== user.id) {
             return res.status(403).json({
                 errors: {
-                    comment: ["forbidden"],
+                    comment: [authConstants.FORBIDDEN],
                 },
             });
         }
@@ -242,7 +243,7 @@ export const deleteComment = async (
         return res.status(204).send();
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };

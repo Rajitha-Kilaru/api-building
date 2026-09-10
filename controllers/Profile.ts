@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import { Register, Follow } from "../models";
+import { authConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
+import { getAuthenticatedUser } from "../utils/auth";
 
 const getUsername = (req: Request, res: Response): string | undefined => {
     const { username } = req.params;
@@ -7,7 +9,7 @@ const getUsername = (req: Request, res: Response): string | undefined => {
     if (typeof username !== "string" || !username) {
         res.status(422).json({
             errors: {
-                username: ["is missing"],
+                username: [authConstants.IS_MISSING],
             },
         });
 
@@ -28,7 +30,7 @@ const findProfile = async (
     if (!profile) {
         res.status(404).json({
             errors: {
-                profile: ["not found"],
+                profile: [authConstants.NOT_FOUND],
             },
         });
 
@@ -64,7 +66,7 @@ export const getProfile = async (
         if (typeof username !== "string" || !username) {
             return res.status(422).json({
                 errors: {
-                    username: ["is missing"],
+                    username: [authConstants.IS_MISSING],
                 },
             });
         }
@@ -76,7 +78,7 @@ export const getProfile = async (
         if (!profile) {
             return res.status(404).json({
                 errors: {
-                    profile: ["not found"],
+                    profile: [authConstants.NOT_FOUND],
                 },
             });
         }
@@ -112,7 +114,7 @@ export const getProfile = async (
         });
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -123,36 +125,10 @@ export const createFollowUser = async (
     res: Response
 ) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "").trim();
-
-        const followerId = Number(token);
-
-        if (!Number.isInteger(followerId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const currentUser = await Register.findByPk(followerId);
+        const currentUser = await getAuthenticatedUser(req, res);
 
         if (!currentUser) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const username = getUsername(req, res);
@@ -170,7 +146,7 @@ export const createFollowUser = async (
         if (currentUser.id === profile.id) {
             return res.status(422).json({
                 errors: {
-                    profile: ["cannot follow yourself"],
+                    profile: [userConstants.CANNOT_FOLLOW_YOURSELF],
                 },
             });
         }
@@ -190,7 +166,7 @@ export const createFollowUser = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
@@ -200,36 +176,10 @@ export const deleteFollowUser = async (
     res: Response
 ) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "").trim();
-
-        const followerId = Number(token);
-
-        if (!Number.isInteger(followerId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const currentUser = await Register.findByPk(followerId);
+        const currentUser = await getAuthenticatedUser(req, res);
 
         if (!currentUser) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const username = getUsername(req, res);
@@ -255,7 +205,7 @@ export const deleteFollowUser = async (
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };

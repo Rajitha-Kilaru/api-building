@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { Articles } from "../models";
-export const getTags = async (req: Request, res: Response) => {
+import { InternalServerErrorConstants } from "../utils/constants";
+export const getTags = async (_req: Request, res: Response) => {
     try {
     const articles = await Articles.findAll({
         attributes: ["tagList"],
@@ -11,7 +12,7 @@ export const getTags = async (req: Request, res: Response) => {
     });
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 }

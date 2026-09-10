@@ -1,37 +1,13 @@
 import { Request, Response } from "express";
 import bcrypt from "bcrypt";
-import { Register } from "../models";
+import { getAuthenticatedUser } from "../utils/auth";
+import { cannotBeBlankConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
 
 export const getUsers = async (req: Request, res: Response) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Token ")) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "");
-        const userId = Number(token);
-
-        if (!Number.isInteger(userId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const user = await Register.findByPk(userId);
+        const user = await getAuthenticatedUser(req, res);
         if (!user) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         return res.status(200).json({
@@ -40,47 +16,22 @@ export const getUsers = async (req: Request, res: Response) => {
                 email: user.email,
                 bio: user.bio,
                 image: user.image,
-                token: token,
+                token: String(user.id),
             },
         });
 
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 };
 
 export const updateUser = async (req: Request, res: Response) => {
     try {
-        const authHeader = req.headers.authorization;
-        if (!authHeader) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is missing"],
-                },
-            });
-        }
-
-        const token = authHeader.replace("Token ", "");
-        const userId = Number(token);
-
-        if (!Number.isInteger(userId)) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
-        }
-
-        const user = await Register.findByPk(userId);
-
+        const user = await getAuthenticatedUser(req, res);
         if (!user) {
-            return res.status(401).json({
-                errors: {
-                    token: ["is invalid"],
-                },
-            });
+            return;
         }
 
         const {
@@ -89,12 +40,12 @@ export const updateUser = async (req: Request, res: Response) => {
             password,
             bio,
             image
-        } = req.body.user
+        } = req.body.user;
 
         if (username !== undefined && (!username || username === null)) {
             return res.status(422).json({
                 errors: {
-                    username: ["can't be blank"],
+                    username: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
             });
         }
@@ -102,7 +53,7 @@ export const updateUser = async (req: Request, res: Response) => {
         if (email !== undefined && (!email || email === null)) {
             return res.status(422).json({
                 errors: {
-                    email: ["can't be blank"],
+                    email: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
             });
         }
@@ -110,7 +61,7 @@ export const updateUser = async (req: Request, res: Response) => {
         if (password !== undefined && (!password || password === null)) {
             return res.status(422).json({
                 errors: {
-                    password: ["can't be blank"],
+                    password: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
             });
         }
@@ -118,7 +69,7 @@ export const updateUser = async (req: Request, res: Response) => {
         if (password !== undefined && password !== null && password.length < 8) {
             return res.status(422).json({
                 errors: {
-                    password: ["is too short (minimum is 8 characters)"],
+                    password: [cannotBeBlankConstants.PASSWORD_TOO_SHORT],
                 },
             });
         }
@@ -147,18 +98,18 @@ export const updateUser = async (req: Request, res: Response) => {
         await user.save();
 
         return res.status(200).json({
-            message: "User updated successfully",
+            message: userConstants.USER_UPDATED_SUCCESSFULLY,
             user: {
                 username: user.username,
                 email: user.email,
                 bio: user.bio,
                 image: user.image,
-                token: token,
+                token: String(user.id),
             },
         });
     } catch (error) {
         return res.status(500).json({
-            message: "Internal server error",
+            message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
 }

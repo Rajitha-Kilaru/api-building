@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { Register } from "../models";
+import { authConstants } from "./constants";
 
 export const getAuthenticatedUser = async (
   req: Request,
@@ -10,7 +11,7 @@ export const getAuthenticatedUser = async (
   if (!authHeader || !authHeader.startsWith("Token ")) {
     res.status(401).json({
       errors: {
-        token: ["is missing"],
+        token: [authConstants.IS_MISSING],
       },
     });
 
@@ -24,7 +25,7 @@ export const getAuthenticatedUser = async (
   if (!Number.isInteger(userId)) {
     res.status(401).json({
       errors: {
-        token: ["is invalid"],
+        token: [authConstants.IS_INVALID],
       },
     });
 
@@ -36,7 +37,7 @@ export const getAuthenticatedUser = async (
   if (!user) {
     res.status(401).json({
       errors: {
-        body: ["Unauthorized"],
+        token: [authConstants.UNAUTHORIZED],
       },
     });
 
