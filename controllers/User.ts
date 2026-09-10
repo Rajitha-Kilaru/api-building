@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { getAuthenticatedUser } from "../utils/auth";
 import { cannotBeBlankConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
+import { sendError, sendSuccess } from "../utils/helpers";
 
 export const getUsers = async (req: Request, res: Response) => {
     try {
@@ -10,7 +11,7 @@ export const getUsers = async (req: Request, res: Response) => {
             return;
         }
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             user: {
                 username: user.username,
                 email: user.email,
@@ -21,7 +22,7 @@ export const getUsers = async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -43,7 +44,7 @@ export const updateUser = async (req: Request, res: Response) => {
         } = req.body.user;
 
         if (username !== undefined && (!username || username === null)) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     username: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
@@ -51,7 +52,7 @@ export const updateUser = async (req: Request, res: Response) => {
         }
 
         if (email !== undefined && (!email || email === null)) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     email: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
@@ -59,7 +60,7 @@ export const updateUser = async (req: Request, res: Response) => {
         }
 
         if (password !== undefined && (!password || password === null)) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     password: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
@@ -67,7 +68,7 @@ export const updateUser = async (req: Request, res: Response) => {
         }
 
         if (password !== undefined && password !== null && password.length < 8) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     password: [cannotBeBlankConstants.PASSWORD_TOO_SHORT],
                 },
@@ -97,7 +98,7 @@ export const updateUser = async (req: Request, res: Response) => {
 
         await user.save();
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             message: userConstants.USER_UPDATED_SUCCESSFULLY,
             user: {
                 username: user.username,
@@ -108,7 +109,7 @@ export const updateUser = async (req: Request, res: Response) => {
             },
         });
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }

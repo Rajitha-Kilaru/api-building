@@ -5,7 +5,7 @@ import { z } from "zod";
 import { articleSlugSchema } from "../validators/article.validator";
 import { ArticleConstants, cannotBeBlankConstants, InternalServerErrorConstants, authConstants } from "../utils/constants";
 import { getAuthenticatedUser } from "../utils/auth";
-import { generateSlug } from "../utils/helpers";
+import { generateSlug, sendError, sendSuccess } from "../utils/helpers";
 
 export const getArticles = async (
     req: Request,
@@ -76,13 +76,13 @@ export const getArticles = async (
             };
         });
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             articles: responseArticles,
             articlesCount: count,
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -101,7 +101,7 @@ export const createArticles = async (req: Request, res: Response) => {
 
         const { title, description, body, tagList = [] } = req.body.article;
         if (!title || !description || !body || !tagList) {
-            return res.status(422).json({ errors: { title: [cannotBeBlankConstants.CANNOT_BE_BLANK], description: [cannotBeBlankConstants.CANNOT_BE_BLANK], body: [cannotBeBlankConstants.CANNOT_BE_BLANK], tagList: [cannotBeBlankConstants.CANNOT_BE_BLANK] } })
+            return sendError(res, 422, { errors: { title: [cannotBeBlankConstants.CANNOT_BE_BLANK], description: [cannotBeBlankConstants.CANNOT_BE_BLANK], body: [cannotBeBlankConstants.CANNOT_BE_BLANK], tagList: [cannotBeBlankConstants.CANNOT_BE_BLANK] } })
         }
 
         const generateUniqueSlug = async (title: string) => {
@@ -134,7 +134,7 @@ export const createArticles = async (req: Request, res: Response) => {
             favoritesCount: 0
         })
 
-        return res.status(201).json({
+        return sendSuccess(res, 201, {
             article: {
                 title: title,
                 description: description,
@@ -154,7 +154,7 @@ export const createArticles = async (req: Request, res: Response) => {
             }
         })
     } catch (error) {
-        return res.status(500).json({ message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR });
+        return sendError(res, 500, { message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR });
     }
 }
 
@@ -227,13 +227,13 @@ export const getArticleFeed = async (
             };
         });
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             articles: responseArticles,
             articlesCount: count,
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -244,7 +244,7 @@ export const getArticleById = async (req: Request, res: Response) => {
         const { slug } = req.params;
 
         if (!slug) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     slug: [authConstants.IS_MISSING],
                 },
@@ -265,7 +265,7 @@ export const getArticleById = async (req: Request, res: Response) => {
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -273,7 +273,7 @@ export const getArticleById = async (req: Request, res: Response) => {
         }
 
         if (!article.author) {
-            return res.status(500).json({
+            return sendError(res, 500, {
                 message: ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND,
             });
         }
@@ -301,7 +301,7 @@ export const getArticleById = async (req: Request, res: Response) => {
             }
         }
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             article: {
                 slug: article.slug,
                 title: article.title,
@@ -321,7 +321,7 @@ export const getArticleById = async (req: Request, res: Response) => {
             },
         });
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -345,7 +345,7 @@ export const updateArticle = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -353,7 +353,7 @@ export const updateArticle = async (
         }
 
         if (article.authorId !== user.id) {
-            return res.status(403).json({
+            return sendError(res, 403, {
                 errors: {
                     article: [authConstants.FORBIDDEN],
                 },
@@ -363,7 +363,7 @@ export const updateArticle = async (
         const articleData = req.body?.article;
 
         if (!articleData || typeof articleData !== "object") {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     article: [authConstants.IS_REQUIRED],
                 },
@@ -381,7 +381,7 @@ export const updateArticle = async (
             description === "" || description === null ||
             body === "" || body === null ||
             tagList !== undefined && !Array.isArray(tagList)) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors:
                 {
                     title: [cannotBeBlankConstants.CANNOT_BE_BLANK],
@@ -411,7 +411,7 @@ export const updateArticle = async (
 
         await article.save();
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             article: {
                 slug: article.slug,
                 title: article.title,
@@ -432,7 +432,7 @@ export const updateArticle = async (
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -458,7 +458,7 @@ export const deleteArticle = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -466,7 +466,7 @@ export const deleteArticle = async (
         }
 
         if (article.authorId !== user.id) {
-            return res.status(403).json({
+            return sendError(res, 403, {
                 errors: {
                     article: [authConstants.FORBIDDEN],
                 },
@@ -475,10 +475,10 @@ export const deleteArticle = async (
 
         await article.destroy();
 
-        return res.status(204).send();
+        return sendSuccess(res, 204);
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -491,7 +491,7 @@ export const favoriteArticle = async (
     try {
         const validation = articleSlugSchema.safeParse(req.params);
         if (!validation.success) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
                 },
@@ -523,7 +523,7 @@ export const favoriteArticle = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -550,12 +550,12 @@ export const favoriteArticle = async (
         await article.reload();
 
         if (!article.author) {
-            return res.status(500).json({
+            return sendError(res, 500, {
                 message: ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND,
             });
         }
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             article: {
                 slug: article.slug,
                 title: article.title,
@@ -576,7 +576,7 @@ export const favoriteArticle = async (
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -592,7 +592,7 @@ export const unfavoriteArticle = async (
         );
 
         if (!validation.success) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
                 },
@@ -623,7 +623,7 @@ export const unfavoriteArticle = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -646,12 +646,12 @@ export const unfavoriteArticle = async (
         }
 
         if (!article.author) {
-            return res.status(500).json({
+            return sendError(res, 500, {
                 message: ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND,
             });
         }
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             article: {
                 slug: article.slug,
                 title: article.title,
@@ -672,7 +672,7 @@ export const unfavoriteArticle = async (
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }

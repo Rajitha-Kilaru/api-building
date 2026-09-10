@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { Register } from "../models";
 import { authConstants } from "./constants";
+import { sendError } from "./helpers";
 
 export const getAuthenticatedUser = async (
   req: Request,
@@ -9,7 +10,7 @@ export const getAuthenticatedUser = async (
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Token ")) {
-    res.status(401).json({
+    sendError(res, 401, {
       errors: {
         token: [authConstants.IS_MISSING],
       },
@@ -23,7 +24,7 @@ export const getAuthenticatedUser = async (
   const userId = Number(token);
 
   if (!Number.isInteger(userId)) {
-    res.status(401).json({
+    sendError(res, 401, {
       errors: {
         token: [authConstants.IS_INVALID],
       },
@@ -35,7 +36,7 @@ export const getAuthenticatedUser = async (
   const user = await Register.findByPk(userId);
 
   if (!user) {
-    res.status(401).json({
+    sendError(res, 401, {
       errors: {
         token: [authConstants.UNAUTHORIZED],
       },

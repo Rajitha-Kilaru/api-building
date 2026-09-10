@@ -8,7 +8,8 @@ import {
     deleteCommentParamsSchema,
 } from "../validators/comment.validator";
 import { z } from "zod";
-import { authConstants, InternalServerErrorConstants } from "../utils/constants";
+import { authConstants, InternalServerErrorConstants, cannotBeBlankConstants } from "../utils/constants";
+import { sendError, sendSuccess } from "../utils/helpers";
 
 export const getComments = async (
     req: Request,
@@ -20,7 +21,7 @@ export const getComments = async (
         );
 
         if (!validation.success) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
                 },
@@ -36,7 +37,7 @@ export const getComments = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -77,11 +78,11 @@ export const getComments = async (
             })
         );
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             comments: formattedComments,
         });
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -98,7 +99,7 @@ export const createComment = async (
             );
 
         if (!paramsValidation.success) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     slug: z.treeifyError(paramsValidation.error).properties?.slug?.errors ?? [],
                 },
@@ -111,9 +112,9 @@ export const createComment = async (
             createCommentBodySchema.safeParse(req.body);
 
         if (!bodyValidation.success) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
-                    body: ["can't be blank"],
+                    body: [cannotBeBlankConstants.CANNOT_BE_BLANK],
                 },
             });
         }
@@ -137,7 +138,7 @@ export const createComment = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -150,7 +151,7 @@ export const createComment = async (
             authorId: user.id,
         });
 
-        return res.status(201).json({
+        return sendSuccess(res, 201, {
             comment: {
                 id: comment.id,
                 createdAt: comment.createdAt,
@@ -166,7 +167,7 @@ export const createComment = async (
             },
         });
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -183,7 +184,7 @@ export const deleteComment = async (
             );
 
         if (!validation.success) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
                 },
@@ -208,7 +209,7 @@ export const deleteComment = async (
         });
 
         if (!article) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     article: [authConstants.NOT_FOUND],
                 },
@@ -223,7 +224,7 @@ export const deleteComment = async (
         });
 
         if (!comment) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     comment: [authConstants.NOT_FOUND],
                 },
@@ -231,7 +232,7 @@ export const deleteComment = async (
         }
 
         if (comment.authorId !== user.id) {
-            return res.status(403).json({
+            return sendError(res, 403, {
                 errors: {
                     comment: [authConstants.FORBIDDEN],
                 },
@@ -240,9 +241,9 @@ export const deleteComment = async (
 
         await comment.destroy();
 
-        return res.status(204).send();
+        return sendSuccess(res, 204);
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }

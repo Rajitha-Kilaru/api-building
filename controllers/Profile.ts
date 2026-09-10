@@ -2,12 +2,13 @@ import { Request, Response } from "express";
 import { Register, Follow } from "../models";
 import { authConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
 import { getAuthenticatedUser } from "../utils/auth";
+import { sendError, sendSuccess } from "../utils/helpers";
 
 const getUsername = (req: Request, res: Response): string | undefined => {
     const { username } = req.params;
 
     if (typeof username !== "string" || !username) {
-        res.status(422).json({
+        sendError(res, 422, {
             errors: {
                 username: [authConstants.IS_MISSING],
             },
@@ -28,7 +29,7 @@ const findProfile = async (
     });
 
     if (!profile) {
-        res.status(404).json({
+        sendError(res, 404, {
             errors: {
                 profile: [authConstants.NOT_FOUND],
             },
@@ -45,7 +46,7 @@ const sendProfile = (
     profile: Register,
     following: boolean
 ) => {
-    return res.status(200).json({
+    return sendSuccess(res, 200, {
         profile: {
             username: profile.username,
             bio: profile.bio,
@@ -64,7 +65,7 @@ export const getProfile = async (
         const { username } = req.params;
 
         if (typeof username !== "string" || !username) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     username: [authConstants.IS_MISSING],
                 },
@@ -76,7 +77,7 @@ export const getProfile = async (
         });
 
         if (!profile) {
-            return res.status(404).json({
+            return sendError(res, 404, {
                 errors: {
                     profile: [authConstants.NOT_FOUND],
                 },
@@ -104,7 +105,7 @@ export const getProfile = async (
             }
         }
 
-        return res.status(200).json({
+        return sendSuccess(res, 200, {
             profile: {
                 username: profile.username,
                 bio: profile.bio,
@@ -113,7 +114,7 @@ export const getProfile = async (
             },
         });
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -144,7 +145,7 @@ export const createFollowUser = async (
         }
 
         if (currentUser.id === profile.id) {
-            return res.status(422).json({
+            return sendError(res, 422, {
                 errors: {
                     profile: [userConstants.CANNOT_FOLLOW_YOURSELF],
                 },
@@ -165,7 +166,7 @@ export const createFollowUser = async (
         return sendProfile(res, profile, true);
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
@@ -204,7 +205,7 @@ export const deleteFollowUser = async (
         return sendProfile(res, profile, false);
 
     } catch (error) {
-        return res.status(500).json({
+        return sendError(res, 500, {
             message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR,
         });
     }
