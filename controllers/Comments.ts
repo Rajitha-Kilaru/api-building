@@ -7,9 +7,13 @@ import {
     createCommentBodySchema,
     deleteCommentParamsSchema,
 } from "../validators/comment.validator";
-import { z } from "zod";
 import { authConstants, InternalServerErrorConstants, cannotBeBlankConstants } from "../utils/constants";
-import { sendError, sendSuccess } from "../utils/helpers";
+import {
+    getZodFieldErrors,
+    sendError,
+    sendSuccess,
+    serializeComment,
+} from "../utils/helpers";
 
 export const getComments = async (
     req: Request,
@@ -23,7 +27,7 @@ export const getComments = async (
         if (!validation.success) {
             return sendError(res, 422, {
                 errors: {
-                    slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
+                    slug: getZodFieldErrors(validation.error, "slug"),
                 },
             });
         }
@@ -62,21 +66,9 @@ export const getComments = async (
             order: [["createdAt", "DESC"]],
         });
 
-        const formattedComments = comments.map(
-            (comment) => ({
-                id: comment.id,
-                createdAt: comment.createdAt,
-                updatedAt: comment.updatedAt,
-                body: comment.body,
-
-                author: {
-                    username: comment.author?.username,
-                    bio: comment.author?.bio,
-                    image: comment.author?.image,
-                    following: false,
-                },
-            })
-        );
+        const formattedComments = comments.map((comment) => {
+            return serializeComment(comment, comment.author);
+        });
 
         return sendSuccess(res, 200, {
             comments: formattedComments,
@@ -101,7 +93,7 @@ export const createComment = async (
         if (!paramsValidation.success) {
             return sendError(res, 422, {
                 errors: {
-                    slug: z.treeifyError(paramsValidation.error).properties?.slug?.errors ?? [],
+                    slug: getZodFieldErrors(paramsValidation.error, "slug"),
                 },
             });
         }
@@ -152,19 +144,7 @@ export const createComment = async (
         });
 
         return sendSuccess(res, 201, {
-            comment: {
-                id: comment.id,
-                createdAt: comment.createdAt,
-                updatedAt: comment.updatedAt,
-                body: comment.body,
-
-                author: {
-                    username: user.username,
-                    bio: user.bio,
-                    image: user.image,
-                    following: false,
-                },
-            },
+            comment: serializeComment(comment, user),
         });
     } catch (error) {
         return sendError(res, 500, {
@@ -186,7 +166,7 @@ export const deleteComment = async (
         if (!validation.success) {
             return sendError(res, 422, {
                 errors: {
-                    slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
+                    slug: getZodFieldErrors(validation.error, "slug"),
                 },
             });
         }

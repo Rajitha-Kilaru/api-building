@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { getAuthenticatedUser } from "../utils/auth";
 import { cannotBeBlankConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
-import { sendError, sendSuccess } from "../utils/helpers";
+import { sendError, sendSuccess, serializeUser } from "../utils/helpers";
 
 export const getUsers = async (req: Request, res: Response) => {
     try {
@@ -12,13 +12,7 @@ export const getUsers = async (req: Request, res: Response) => {
         }
 
         return sendSuccess(res, 200, {
-            user: {
-                username: user.username,
-                email: user.email,
-                bio: user.bio,
-                image: user.image,
-                token: String(user.id),
-            },
+            user: serializeUser(user),
         });
 
     } catch (error) {
@@ -100,13 +94,7 @@ export const updateUser = async (req: Request, res: Response) => {
 
         return sendSuccess(res, 200, {
             message: userConstants.USER_UPDATED_SUCCESSFULLY,
-            user: {
-                username: user.username,
-                email: user.email,
-                bio: user.bio,
-                image: user.image,
-                token: String(user.id),
-            },
+            user: serializeUser(user),
         });
     } catch (error) {
         return sendError(res, 500, {

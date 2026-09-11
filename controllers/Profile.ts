@@ -2,7 +2,11 @@ import { Request, Response } from "express";
 import { Register, Follow } from "../models";
 import { authConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
 import { getAuthenticatedUser } from "../utils/auth";
-import { sendError, sendSuccess } from "../utils/helpers";
+import {
+    sendError,
+    sendSuccess,
+    serializeProfile,
+} from "../utils/helpers";
 
 const getUsername = (req: Request, res: Response): string | undefined => {
     const { username } = req.params;
@@ -47,12 +51,7 @@ const sendProfile = (
     following: boolean
 ) => {
     return sendSuccess(res, 200, {
-        profile: {
-            username: profile.username,
-            bio: profile.bio,
-            image: profile.image,
-            following,
-        },
+        profile: serializeProfile(profile, following),
     });
 };
 
@@ -62,26 +61,16 @@ export const getProfile = async (
     res: Response
 ) => {
     try {
-        const { username } = req.params;
+        const username = getUsername(req, res);
 
-        if (typeof username !== "string" || !username) {
-            return sendError(res, 422, {
-                errors: {
-                    username: [authConstants.IS_MISSING],
-                },
-            });
+        if (!username) {
+            return;
         }
 
-        const profile = await Register.findOne({
-            where: { username },
-        });
+        const profile = await findProfile(username, res);
 
         if (!profile) {
-            return sendError(res, 404, {
-                errors: {
-                    profile: [authConstants.NOT_FOUND],
-                },
-            });
+            return;
         }
 
         let following = false;
@@ -106,12 +95,7 @@ export const getProfile = async (
         }
 
         return sendSuccess(res, 200, {
-            profile: {
-                username: profile.username,
-                bio: profile.bio,
-                image: profile.image,
-                following,
-            },
+            profile: serializeProfile(profile, following),
         });
     } catch (error) {
         return sendError(res, 500, {

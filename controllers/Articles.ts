@@ -1,11 +1,32 @@
 import { Request, Response } from "express";
 import { Articles, Register, Follow, ArticleFavorite } from "../models";
 import { Op } from "sequelize";
-import { z } from "zod";
 import { articleSlugSchema } from "../validators/article.validator";
 import { ArticleConstants, cannotBeBlankConstants, InternalServerErrorConstants, authConstants } from "../utils/constants";
 import { getAuthenticatedUser } from "../utils/auth";
-import { generateSlug, sendError, sendSuccess } from "../utils/helpers";
+import {
+    generateUniqueSlug,
+    getZodFieldErrors,
+    sendError,
+    sendSuccess,
+    serializeArticle,
+} from "../utils/helpers";
+import sequelize from "../config/database";
+
+const MAX_PAGE_SIZE = 100;
+
+const parsePaginationValue = (
+    value: unknown,
+    defaultValue: number
+): number | undefined => {
+    const parsedValue = value === undefined ? defaultValue : Number(value);
+
+    if (!Number.isInteger(parsedValue) || parsedValue < 0) {
+        return undefined;
+    }
+
+    return parsedValue;
+};
 
 export const getArticles = async (
     req: Request,
@@ -25,8 +46,20 @@ export const getArticles = async (
             authorWhere.username = author;
         }
 
-        const parsedLimit = Number(limit);
-        const parsedOffset = Number(offset);
+        const parsedLimit = parsePaginationValue(limit, 20);
+        const parsedOffset = parsePaginationValue(offset, 0);
+
+        if (
+            parsedLimit === undefined ||
+            parsedOffset === undefined ||
+            parsedLimit > MAX_PAGE_SIZE
+        ) {
+            return sendError(res, 422, {
+                errors: {
+                    pagination: [authConstants.IS_INVALID],
+                },
+            });
+        }
 
         const { rows, count } = await Articles.findAndCountAll({
             where: articleWhere,
@@ -57,23 +90,7 @@ export const getArticles = async (
                 throw new Error(ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND);
             }
 
-            return {
-                slug: article.slug,
-                title: article.title,
-                description: article.description,
-                tagList: article.tagList,
-                createdAt: article.createdAt,
-                updatedAt: article.updatedAt,
-                favorited: false,
-                favoritesCount: article.favoritesCount,
-
-                author: {
-                    username: article.author.username,
-                    bio: article.author.bio,
-                    image: article.author.image,
-                    following: false,
-                },
-            };
+            return serializeArticle(article, article.author, false, false);
         });
 
         return sendSuccess(res, 200, {
@@ -99,28 +116,30 @@ export const createArticles = async (req: Request, res: Response) => {
             return;
         }
 
-        const { title, description, body, tagList = [] } = req.body.article;
-        if (!title || !description || !body || !tagList) {
-            return sendError(res, 422, { errors: { title: [cannotBeBlankConstants.CANNOT_BE_BLANK], description: [cannotBeBlankConstants.CANNOT_BE_BLANK], body: [cannotBeBlankConstants.CANNOT_BE_BLANK], tagList: [cannotBeBlankConstants.CANNOT_BE_BLANK] } })
+        const articleData = req.body?.article;
+
+        if (!articleData || typeof articleData !== "object") {
+            return sendError(res, 422, {
+                errors: {
+                    article: [authConstants.IS_REQUIRED],
+                },
+            });
         }
 
-        const generateUniqueSlug = async (title: string) => {
-            const baseSlug = generateSlug(title);
+        const { title, description, body, tagList = [] } = articleData;
 
-            let slug = baseSlug;
-            let counter = 1;
-
-            while (
-                await Articles.findOne({
-                    where: { slug },
-                })
-            ) {
-                counter++;
-                slug = `${baseSlug}-${counter}`;
-            }
-
-            return slug;
-        };
+        if (
+            typeof title !== "string" ||
+            !title.trim() ||
+            typeof description !== "string" ||
+            !description.trim() ||
+            typeof body !== "string" ||
+            !body.trim() ||
+            !Array.isArray(tagList) ||
+            tagList.some((tag) => typeof tag !== "string")
+        ) {
+            return sendError(res, 422, { errors: { title: [cannotBeBlankConstants.CANNOT_BE_BLANK], description: [cannotBeBlankConstants.CANNOT_BE_BLANK], body: [cannotBeBlankConstants.CANNOT_BE_BLANK], tagList: [cannotBeBlankConstants.CANNOT_BE_BLANK] } })
+        }
 
         const slug = await generateUniqueSlug(title);
 
@@ -135,23 +154,7 @@ export const createArticles = async (req: Request, res: Response) => {
         })
 
         return sendSuccess(res, 201, {
-            article: {
-                title: title,
-                description: description,
-                body: body,
-                tagList: tagList,
-                slug: slug,
-                createdAt: createdArticle.createdAt,
-                updatedAt: createdArticle.updatedAt,
-                author: {
-                    username: author.username,
-                    bio: author.bio,
-                    image: author.image,
-                    following: false,
-                },
-                favorited: false,
-                favoritesCount: 0
-            }
+            article: serializeArticle(createdArticle, author, false, false, true),
         })
     } catch (error) {
         return sendError(res, 500, { message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR });
@@ -169,8 +172,20 @@ export const getArticleFeed = async (
             return;
         }
 
-        const limit = Number(req.query.limit ?? 20);
-        const offset = Number(req.query.offset ?? 0);
+        const limit = parsePaginationValue(req.query.limit, 20);
+        const offset = parsePaginationValue(req.query.offset, 0);
+
+        if (
+            limit === undefined ||
+            offset === undefined ||
+            limit > MAX_PAGE_SIZE
+        ) {
+            return sendError(res, 422, {
+                errors: {
+                    pagination: [authConstants.IS_INVALID],
+                },
+            });
+        }
 
         const follows = await Follow.findAll({
             where: {
@@ -209,22 +224,7 @@ export const getArticleFeed = async (
                 throw new Error(ArticleConstants.ARTICLE_AUTHOR_NOT_FOUND);
             }
 
-            return {
-                slug: article.slug,
-                title: article.title,
-                description: article.description,
-                tagList: article.tagList,
-                createdAt: article.createdAt,
-                updatedAt: article.updatedAt,
-                favorited: false,
-                favoritesCount: article.favoritesCount,
-                author: {
-                    username: article.author.username,
-                    bio: article.author.bio,
-                    image: article.author.image,
-                    following: true,
-                },
-            };
+            return serializeArticle(article, article.author, false, true);
         });
 
         return sendSuccess(res, 200, {
@@ -302,23 +302,7 @@ export const getArticleById = async (req: Request, res: Response) => {
         }
 
         return sendSuccess(res, 200, {
-            article: {
-                slug: article.slug,
-                title: article.title,
-                description: article.description,
-                body: article.body,
-                tagList: article.tagList,
-                createdAt: article.createdAt,
-                updatedAt: article.updatedAt,
-                favorited: favorited,
-                favoritesCount: article.favoritesCount,
-                author: {
-                    username: article.author.username,
-                    bio: article.author.bio,
-                    image: article.author.image,
-                    following: false,
-                },
-            },
+            article: serializeArticle(article, article.author, favorited, false, true),
         });
     } catch (error) {
         return sendError(res, 500, {
@@ -377,10 +361,17 @@ export const updateArticle = async (
             tagList,
         } = articleData;
 
-        if (title === "" || title === null ||
-            description === "" || description === null ||
-            body === "" || body === null ||
-            tagList !== undefined && !Array.isArray(tagList)) {
+        if (
+            (title !== undefined &&
+                (typeof title !== "string" || !title.trim())) ||
+            (description !== undefined &&
+                (typeof description !== "string" || !description.trim())) ||
+            (body !== undefined &&
+                (typeof body !== "string" || !body.trim())) ||
+            (tagList !== undefined &&
+                (!Array.isArray(tagList) ||
+                    tagList.some((tag) => typeof tag !== "string")))
+        ) {
             return sendError(res, 422, {
                 errors:
                 {
@@ -394,7 +385,7 @@ export const updateArticle = async (
 
         if (title !== undefined) {
             article.title = title;
-            article.slug = generateSlug(title);
+            article.slug = await generateUniqueSlug(title, article.id);
         }
 
         if (description !== undefined) {
@@ -412,23 +403,7 @@ export const updateArticle = async (
         await article.save();
 
         return sendSuccess(res, 200, {
-            article: {
-                slug: article.slug,
-                title: article.title,
-                description: article.description,
-                body: article.body,
-                tagList: article.tagList,
-                createdAt: article.createdAt,
-                updatedAt: article.updatedAt,
-                favorited: false,
-                favoritesCount: article.favoritesCount,
-                author: {
-                    username: user.username,
-                    bio: user.bio,
-                    image: user.image,
-                    following: false,
-                },
-            },
+            article: serializeArticle(article, user, false, false, true),
         });
 
     } catch (error) {
@@ -493,7 +468,7 @@ export const favoriteArticle = async (
         if (!validation.success) {
             return sendError(res, 422, {
                 errors: {
-                    slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
+                    slug: getZodFieldErrors(validation.error, "slug"),
                 },
             });
         }
@@ -530,24 +505,26 @@ export const favoriteArticle = async (
             });
         }
 
-        const [_favorite, created] =
-            await ArticleFavorite.findOrCreate({
-                where: {
-                    articleId: article.id,
-                    userId: user.id,
-                },
+        await sequelize.transaction(async (transaction) => {
+            const [_favorite, created] =
+                await ArticleFavorite.findOrCreate({
+                    where: {
+                        articleId: article.id,
+                        userId: user.id,
+                    },
+                    defaults: {
+                        articleId: article.id,
+                        userId: user.id,
+                    },
+                    transaction,
+                });
 
-                defaults: {
-                    articleId: article.id,
-                    userId: user.id,
-                },
-            });
+            if (created) {
+                await article.increment("favoritesCount", { transaction });
+            }
 
-        if (created) {
-            await article.increment("favoritesCount");
-        }
-
-        await article.reload();
+            await article.reload({ transaction });
+        });
 
         if (!article.author) {
             return sendError(res, 500, {
@@ -556,23 +533,7 @@ export const favoriteArticle = async (
         }
 
         return sendSuccess(res, 200, {
-            article: {
-                slug: article.slug,
-                title: article.title,
-                description: article.description,
-                body: article.body,
-                tagList: article.tagList,
-                createdAt: article.createdAt,
-                updatedAt: article.updatedAt,
-                favorited: true,
-                favoritesCount: article.favoritesCount,
-                author: {
-                    username: article.author.username,
-                    bio: article.author.bio,
-                    image: article.author.image,
-                    following: false,
-                },
-            },
+            article: serializeArticle(article, article.author, true, false, true),
         });
 
     } catch (error) {
@@ -594,7 +555,7 @@ export const unfavoriteArticle = async (
         if (!validation.success) {
             return sendError(res, 422, {
                 errors: {
-                    slug: z.treeifyError(validation.error).properties?.slug?.errors ?? [],
+                    slug: getZodFieldErrors(validation.error, "slug"),
                 },
             });
         }
@@ -638,11 +599,11 @@ export const unfavoriteArticle = async (
         });
 
         if (favorite) {
-            await favorite.destroy();
-
-            await article.decrement("favoritesCount");
-
-            await article.reload();
+            await sequelize.transaction(async (transaction) => {
+                await favorite.destroy({ transaction });
+                await article.decrement("favoritesCount", { transaction });
+                await article.reload({ transaction });
+            });
         }
 
         if (!article.author) {
@@ -652,23 +613,7 @@ export const unfavoriteArticle = async (
         }
 
         return sendSuccess(res, 200, {
-            article: {
-                slug: article.slug,
-                title: article.title,
-                description: article.description,
-                body: article.body,
-                tagList: article.tagList,
-                createdAt: article.createdAt,
-                updatedAt: article.updatedAt,
-                favorited: false,
-                favoritesCount: article.favoritesCount,
-                author: {
-                    username: article.author.username,
-                    bio: article.author.bio,
-                    image: article.author.image,
-                    following: false,
-                },
-            },
+            article: serializeArticle(article, article.author, false, false, true),
         });
 
     } catch (error) {

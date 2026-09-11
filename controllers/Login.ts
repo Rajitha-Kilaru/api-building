@@ -1,12 +1,19 @@
 import { Request, Response } from "express";
 import { Register } from "../models";
 import { authConstants, cannotBeBlankConstants, InternalServerErrorConstants, userConstants } from "../utils/constants";
-import { sendError, sendSuccess } from "../utils/helpers";
+import { sendError, sendSuccess, serializeUser } from "../utils/helpers";
 
 const createLoginUsers = async (req: Request, res: Response) => {
     try {
-        const { email, password } = req.body.user;
-        if (!email || !password) {
+        const userData = req.body?.user;
+        const { email, password } = userData ?? {};
+
+        if (
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            !password.trim()
+        ) {
             return sendError(res, 422, { errors: { email: [cannotBeBlankConstants.CANNOT_BE_BLANK], password: [cannotBeBlankConstants.CANNOT_BE_BLANK] } });
         }
 
@@ -17,13 +24,7 @@ const createLoginUsers = async (req: Request, res: Response) => {
 
         return sendSuccess(res, 200, {
             message: userConstants.LOGIN_SUCCESSFUL,
-            user: {
-                email: loginUser.email,
-                username: loginUser.username,
-                token: String(loginUser.id),
-                bio: null,
-                image: null
-            }
+            user: serializeUser(loginUser, false),
         });
     } catch (error) {
         return sendError(res, 500, { message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR });

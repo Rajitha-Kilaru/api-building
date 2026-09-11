@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { Register } from '../models';
 import { cannotBeBlankConstants, InternalServerErrorConstants, userConstants, } from '../utils/constants';
-import { sendError, sendSuccess } from '../utils/helpers';
+import { sendError, sendSuccess, serializeUser } from '../utils/helpers';
 
  const createRegisterUsers = async (req: Request, res: Response) => {
     try {
@@ -19,13 +19,10 @@ import { sendError, sendSuccess } from '../utils/helpers';
 
         const newUser = await Register.create({ username, email, password });
 
-        return sendSuccess(res, 201, { message: userConstants.USER_REGISTERED_SUCCESSFULLY, user: {
-            email: newUser.email,
-            username: newUser.username,
-            token: String(newUser.id),
-            bio: null,
-            image: null
-        } });
+        return sendSuccess(res, 201, {
+            message: userConstants.USER_REGISTERED_SUCCESSFULLY,
+            user: serializeUser(newUser, false),
+        });
     } catch (error) {
         return sendError(res, 500, { message: InternalServerErrorConstants.INTERNAL_SERVER_ERROR });
     }
